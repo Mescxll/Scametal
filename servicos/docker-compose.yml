@@ -1,0 +1,92 @@
+services:
+  metais:
+    build: ./dockerfiles/python
+    container_name: metais
+    restart: always
+    volumes:
+      - ./metais:/servico
+    command: python3 /servico/metais.py
+    ports:
+      - "5001:5000"
+    environment:
+      DB_HOST: banco
+      DB_PORT: "3306"
+      DB_NAME: scametal
+      DB_USER: scametal
+      DB_PASSWORD: scametal_dev
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  comentarios:
+    build: ./dockerfiles/python
+    container_name: comentarios
+    restart: always
+    volumes:
+      - ./comentarios:/servico
+    command: python3 /servico/comentarios.py
+    ports:
+      - "5002:5000"
+    environment:
+      DB_HOST: banco
+      DB_PORT: "3306"
+      DB_NAME: scametal
+      DB_USER: scametal
+      DB_PASSWORD: scametal_dev
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  likes:
+    build: ./dockerfiles/python
+    container_name: likes
+    restart: always
+    volumes:
+      - ./likes:/servico
+    command: python3 /servico/likes.py
+    ports:
+      - "5003:5000"
+    environment:
+      DB_HOST: banco
+      DB_PORT: "3306"
+      DB_NAME: scametal
+      DB_USER: scametal
+      DB_PASSWORD: scametal_dev
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  banco:
+    image: mysql:8.4
+    container_name: banco
+    restart: always
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev
+      MYSQL_DATABASE: scametal
+      MYSQL_USER: scametal
+      MYSQL_PASSWORD: scametal_dev
+    volumes:
+      - dados_mysql:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  arquivos:
+    build: ./dockerfiles/nginx
+    container_name: arquivos
+    restart: always
+    volumes:
+      - ./imagens:/usr/share/nginx/html
+    ports:
+      - "5005:80"
+
+volumes:
+  dados_mysql:
