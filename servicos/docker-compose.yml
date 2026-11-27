@@ -1,4 +1,23 @@
 services:
+
+  migrador:
+    profiles:
+      - migracao
+    build: ./dockerfiles/python
+    volumes:
+      - ./migrar_dados.py:/migrar_dados.py:ro
+      - ../app/recursos/json:/dados:ro
+    command: ["python3", "/migrar_dados.py"]
+    environment:
+      DB_HOST: banco
+      DB_PORT: "3306"
+      DB_NAME: scametal
+      DB_USER: scametal
+      DB_PASSWORD: scametal_dev
+    depends_on:
+      banco:
+        condition: service_healthy
+
   metais:
     build: ./dockerfiles/python
     container_name: metais
@@ -7,7 +26,7 @@ services:
       - ./metais:/servico
     command: python3 /servico/metais.py
     ports:
-      - "5001:5000"
+      - "5010:5000"
     environment:
       DB_HOST: banco
       DB_PORT: "3306"
@@ -26,7 +45,7 @@ services:
       - ./comentarios:/servico
     command: python3 /servico/comentarios.py
     ports:
-      - "5002:5000"
+      - "5011:5000"
     environment:
       DB_HOST: banco
       DB_PORT: "3306"
@@ -45,7 +64,7 @@ services:
       - ./sugestoes:/servico
     command: python3 /servico/sugestoes.py
     ports:
-      - "5004:5000"
+      - "5013:5000"
     environment:
       DB_HOST: banco
       DB_PORT: "3306"
@@ -64,7 +83,7 @@ services:
       - ./likes:/servico
     command: python3 /servico/likes.py
     ports:
-      - "5003:5000"
+      - "5012:5000"
     environment:
       DB_HOST: banco
       DB_PORT: "3306"
@@ -80,14 +99,15 @@ services:
     container_name: banco
     restart: always
     ports:
-      - "3306:3306"
+      - "3307:3306"
     environment:
       MYSQL_ROOT_PASSWORD: root_dev
       MYSQL_DATABASE: scametal
       MYSQL_USER: scametal
       MYSQL_PASSWORD: scametal_dev
     volumes:
-      - dados_mysql:/var/lib/mysql
+      - ./dados:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         [
@@ -105,7 +125,4 @@ services:
     volumes:
       - ./imagens:/usr/share/nginx/html
     ports:
-      - "5005:80"
-
-volumes:
-  dados_mysql:
+      - "5014:80"
