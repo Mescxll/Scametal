@@ -1,0 +1,26 @@
+SELECT
+    c.id AS _id,
+    c.metal_id AS metalId,
+    c.user_id AS userId,
+    c.email,
+    c.nome AS name,
+    c.data_hora AS datetime,
+    c.conteudo AS content
+FROM comentarios AS c
+WHERE c.metal_id = 9
+ORDER BY c.id DESC
+LIMIT 3;
+
+SELECT
+    c.id AS _id,
+    c.metal_id AS metalId,
+    c.user_id AS userId,
+    c.email,
+    c.nome AS name,
+    c.data_hora AS datetime,
+    c.conteudo AS content
+FROM comentarios AS c
+WHERE c.metal_id = 9
+  AND c.id < 5
+ORDER BY c.id DESC
+LIMIT 3;

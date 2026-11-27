@@ -1,0 +1,33 @@
+SELECT
+    m.id,
+    m.nome,
+    m.poder_alomantico,
+    m.poder_feruquemico,
+    m.tipo_alomantico,
+    m.categoria,
+    m.possui_liga,
+    m.liga,
+    m.imagem,
+    m.curtidas_iniciais + COUNT(l.user_id) AS curtidas
+FROM metais AS m
+LEFT JOIN likes_usuario AS l ON l.metal_id = m.id
+GROUP BY m.id
+ORDER BY m.id ASC
+LIMIT 0, 3;
+
+SELECT
+    m.id,
+    m.nome,
+    m.poder_alomantico,
+    m.poder_feruquemico,
+    m.tipo_alomantico,
+    m.categoria,
+    m.possui_liga,
+    m.liga,
+    m.imagem,
+    m.curtidas_iniciais + COUNT(l.user_id) AS curtidas
+FROM metais AS m
+LEFT JOIN likes_usuario AS l ON l.metal_id = m.id
+GROUP BY m.id
+ORDER BY m.id ASC
+LIMIT 3, 3;
