@@ -37,6 +37,25 @@ services:
       banco:
         condition: service_healthy
 
+  sugestoes:
+    build: ./dockerfiles/python
+    container_name: sugestoes
+    restart: always
+    volumes:
+      - ./sugestoes:/servico
+    command: python3 /servico/sugestoes.py
+    ports:
+      - "5004:5000"
+    environment:
+      DB_HOST: banco
+      DB_PORT: "3306"
+      DB_NAME: scametal
+      DB_USER: scametal
+      DB_PASSWORD: scametal_dev
+    depends_on:
+      banco:
+        condition: service_healthy
+
   likes:
     build: ./dockerfiles/python
     container_name: likes
