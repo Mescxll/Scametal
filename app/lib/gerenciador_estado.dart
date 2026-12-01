@@ -1,7 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:scametal/api/servicos.dart';
 
 enum EmExibicao { telaMetais, telaDetalhes, telaSugestoes }
 
@@ -18,10 +16,19 @@ class GerenciadorEstado extends ChangeNotifier {
   String? erro;
 
   Future<void> carregarMetais() async {
-    final conteudo = await rootBundle.loadString('recursos/json/metais.json');
-    _metais = List<Map<String, dynamic>>.from(jsonDecode(conteudo) as List);  
-    carregando = false;
+    carregando = true;
+    erro = null;
     notifyListeners();
+
+    try {
+      final resposta = await ServicoMetais().getMetais(1, 100);
+      _metais = List<Map<String, dynamic>>.from(resposta['metais']);
+    } catch (e) {
+      erro = 'Não foi possível carregar os metais: $e';
+    } finally {
+      carregando = false;
+      notifyListeners();
+    }
   }
 
   void exibirMetais() {

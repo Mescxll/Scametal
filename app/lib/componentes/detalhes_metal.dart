@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:scametal/autenticador.dart';
 import 'package:scametal/usuario.dart';
 import 'package:scametal/componentes/cartao_comentario.dart';
+import 'package:scametal/api/servicos.dart';
 
 class TelaDetalhesMetal extends StatefulWidget {
   final dynamic metal;
@@ -18,6 +17,7 @@ class TelaDetalhesMetal extends StatefulWidget {
 
 class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
   final TextEditingController _comentarioController = TextEditingController();
+  final _servicoComentarios = ServicoComentarios();
   Usuario? _usuarioLogado;
   List<Map<String, dynamic>> _comentarios = [];
   bool _carregandoComentarios = true;
@@ -48,20 +48,20 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
 
   Future<void> _carregarComentarios() async {
     try {
-      final conteudo = await rootBundle.loadString(
-        'recursos/json/comentarios.json',
+      final resposta = await _servicoComentarios.getComentarios(
+        widget.metal['id'] as int,
+        null,
+        100,
       );
-      final dados = jsonDecode(conteudo) as Map<String, dynamic>;
       final comentarios =
-          (dados['comentarios'] as List).cast<Map<String, dynamic>>();
+          List<Map<String, dynamic>>.from(resposta['comentarios'] as List);
 
       if (!mounted) return;
 
       setState(() {
-        _comentarios = comentarios
-            .where((comentario) => comentario['metalId'] == widget.metal['id'])
-            .toList();
+        _comentarios = comentarios;
         _carregandoComentarios = false;
+        _erroComentarios = null;
       });
     } catch (erro) {
       if (!mounted) return;
@@ -89,18 +89,31 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
       return;
     }
 
-    setState(() {
-      _comentarios.insert(0, {
-        'metalId': widget.metal['id'],
-        'user': {
-          'email': usuario.email,
-          'name': usuario.nome,
-        },
-        'datetime': DateTime.now().toIso8601String(),
-        'content': conteudo,
-      });
+    try {
+      final resultado = await _servicoComentarios.adicionar(
+        widget.metal['id'] as int,
+        usuario,
+        conteudo,
+      );
+
+      if (!mounted) return;
+
+      if (resultado != Resultado.sucesso) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível enviar o comentário.')),
+        );
+        return;
+      }
+
       _comentarioController.clear();
-    });
+      await _carregarComentarios();
+    } catch (erro) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao enviar comentário: $erro')),
+      );
+    }
   }
 
   @override

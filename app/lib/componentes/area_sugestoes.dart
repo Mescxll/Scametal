@@ -1,7 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:scametal/api/servicos.dart';
 import 'package:scametal/autenticador.dart';
 import 'package:scametal/usuario.dart';
 
@@ -15,35 +13,26 @@ class TelaSugestoes extends StatefulWidget {
 }
 
 class _TelaSugestoesState extends State<TelaSugestoes> {
-  static const _metais = [
-    'Ferro',
-    'Aço',
-    'Estanho',
-    'Peltre',
-    'Zinco',
-    'Latão',
-    'Cobre',
-    'Bronze',
-    'Atium',
-    'Malatium',
-    'Ouro',
-    'Electrum',
-    'Alumínio',
-    'Duralumínio',
-  ];
-
+  final _servicoMetais = ServicoMetais();
+  final _servicoSugestoes = ServicoSugestoes();
   final _sugestoes = <Map<String, dynamic>>[];
+
+  List<String> _metais = [];
   Usuario? _usuario;
-  String _metal1 = 'Atium';
-  String _metal2 = 'Estanho';
+  String? _metal1;
+  String? _metal2;
   double _percentual1 = 5;
   bool _carregando = true;
+  bool _carregandoMetais = true;
+  bool _enviando = false;
   String? _erro;
+  String? _erroMetais;
 
   @override
   void initState() {
     super.initState();
     _carregarUsuario();
+    _carregarMetais();
     _carregarSugestoes();
   }
 
@@ -52,18 +41,65 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
     if (mounted) setState(() => _usuario = usuario);
   }
 
-  Future<void> _carregarSugestoes() async {
+  Future<void> _carregarMetais() async {
     try {
-      final json = await rootBundle.loadString('recursos/json/sugestoes.json');
-      final dados = jsonDecode(json) as Map<String, dynamic>;
+      final resposta = await _servicoMetais.getMetais(1, 100);
+      final registros =
+          List<Map<String, dynamic>>.from(resposta['metais'] as List);
+      final nomes = registros
+          .map((registro) =>
+              (registro['metal'] as Map<String, dynamic>)['nome'] as String)
+          .toList();
 
       if (!mounted) return;
+
       setState(() {
-        _sugestoes.addAll(List<Map<String, dynamic>>.from(dados['sugestoes']));
-        _carregando = false;
+        _metais = nomes;
+        if (_metais.isNotEmpty) {
+          _metal1 = _metais.contains('Atium') ? 'Atium' : _metais.first;
+        }
+        if (_metais.length > 1) {
+          _metal2 = _metais.contains('Estanho') && _metal1 != 'Estanho'
+              ? 'Estanho'
+              : _metais.firstWhere((metal) => metal != _metal1);
+        }
+        _carregandoMetais = false;
       });
     } catch (erro) {
       if (!mounted) return;
+
+      setState(() {
+        _erroMetais = 'Não foi possível carregar os metais: $erro';
+        _carregandoMetais = false;
+      });
+    }
+  }
+
+  Future<void> _carregarSugestoes() async {
+    if (!_carregando && mounted) {
+      setState(() {
+        _carregando = true;
+        _erro = null;
+      });
+    }
+
+    try {
+      final resposta = await _servicoSugestoes.getSugestoes(1, 100);
+      final dados =
+          List<Map<String, dynamic>>.from(resposta['sugestoes'] as List);
+
+      if (!mounted) return;
+
+      setState(() {
+        _sugestoes
+          ..clear()
+          ..addAll(dados);
+        _carregando = false;
+        _erro = null;
+      });
+    } catch (erro) {
+      if (!mounted) return;
+
       setState(() {
         _erro = 'Não foi possível carregar as sugestões: $erro';
         _carregando = false;
@@ -71,8 +107,14 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
     }
   }
 
-  void _enviarSugestao() {
-    if (_usuario == null) return;
+  Future<void> _enviarSugestao() async {
+    if (_usuario == null ||
+        _metal1 == null ||
+        _metal2 == null ||
+        _enviando) {
+      return;
+    }
+
     if (_metal1 == _metal2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Escolha dois metais diferentes.')),
@@ -80,25 +122,54 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
       return;
     }
 
-    setState(() {
-      _sugestoes.insert(0, {
-        'metal1': _metal1,
-        'percentual1': _percentual1.round(),
-        'metal2': _metal2,
-        'percentual2': 100 - _percentual1.round(),
-        'usuario': _usuario!.nome,
-      });
-    });
+    final percentual1 = _percentual1.round();
+
+    setState(() => _enviando = true);
+
+    try {
+      final resultado = await _servicoSugestoes.adicionar(
+        metal1: _metal1!,
+        percentual1: percentual1,
+        metal2: _metal2!,
+        percentual2: 100 - percentual1,
+        usuario: _usuario!,
+      );
+
+      if (!mounted) return;
+
+      if (resultado != Resultado.sucesso) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível enviar a sugestão.')),
+        );
+        return;
+      }
+
+      await _carregarSugestoes();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sugestão enviada com sucesso.')),
+      );
+    } catch (erro) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao enviar sugestão: $erro')),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color.fromARGB(255, 223, 64, 16),
+      backgroundColor: const Color.fromARGB(255, 223, 64, 16),
       appBar: AppBar(
         title: Text(widget.title.toString()),
         backgroundColor: Colors.white,
-        foregroundColor: Color.fromARGB(255, 223, 64, 16),
+        foregroundColor: const Color.fromARGB(255, 223, 64, 16),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -116,6 +187,11 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
             const Center(child: CircularProgressIndicator())
           else if (_erro != null)
             Text(_erro!, style: const TextStyle(color: Colors.white))
+          else if (_sugestoes.isEmpty)
+            const Text(
+              'Ainda não há sugestões.',
+              style: TextStyle(color: Colors.white),
+            )
           else
             ..._sugestoes.map(
               (sugestao) => Card(
@@ -125,11 +201,14 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
                     '${sugestao['percentual2']}% ${sugestao['metal2']}',
                   ),
                   subtitle: Text('Sugerida por ${sugestao['usuario']}'),
-                  subtitleTextStyle: TextStyle(color: Color.fromARGB(255, 223, 64, 16), fontWeight: FontWeight.w400),
+                  subtitleTextStyle: const TextStyle(
+                    color: Color.fromARGB(255, 223, 64, 16),
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ),
             ),
-          const SizedBox(height: 12),         
+          const SizedBox(height: 12),
           if (_usuario == null)
             const Card(
               color: Colors.white60,
@@ -153,6 +232,21 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
   }
 
   Widget _formulario() {
+    if (_carregandoMetais) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_erroMetais != null) {
+      return Text(_erroMetais!, style: const TextStyle(color: Colors.white));
+    }
+
+    if (_metais.length < 2 || _metal1 == null || _metal2 == null) {
+      return const Text(
+        'Não há metais suficientes para criar uma sugestão.',
+        style: TextStyle(color: Colors.white),
+      );
+    }
+
     return Card(
       color: Colors.white,
       child: Padding(
@@ -161,12 +255,15 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
           children: [
             const Text(
               'Sua sugestão de liga',
-              style: TextStyle(color: Color.fromARGB(255, 223, 64, 16), fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: Color.fromARGB(255, 223, 64, 16),
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            _campoMetal(_metal1, (metal) {
+            _campoMetal(_metal1!, (metal) {
               if (metal != null) setState(() => _metal1 = metal);
             }),
-            _campoMetal(_metal2, (metal) {
+            _campoMetal(_metal2!, (metal) {
               if (metal != null) setState(() => _metal2 = metal);
             }),
             Text(
@@ -178,16 +275,16 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
               min: 1,
               max: 99,
               divisions: 98,
-              activeColor: Color.fromARGB(255, 223, 64, 16),
+              activeColor: const Color.fromARGB(255, 223, 64, 16),
               onChanged: (valor) => setState(() => _percentual1 = valor),
             ),
             ElevatedButton(
-              onPressed: _enviarSugestao,
+              onPressed: _enviando ? null : _enviarSugestao,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Color.fromARGB(255, 223, 64, 16),
+                backgroundColor: const Color.fromARGB(255, 223, 64, 16),
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Enviar sugestão')
+              child: Text(_enviando ? 'Enviando...' : 'Enviar sugestão'),
             ),
           ],
         ),
@@ -195,7 +292,10 @@ class _TelaSugestoesState extends State<TelaSugestoes> {
     );
   }
 
-  Widget _campoMetal(String selecionado, ValueChanged<String?> aoMudar) {
+  Widget _campoMetal(
+    String selecionado,
+    ValueChanged<String?> aoMudar,
+  ) {
     return DropdownButtonFormField<String>(
       value: selecionado,
       items: _metais
