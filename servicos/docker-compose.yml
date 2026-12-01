@@ -1,23 +1,4 @@
 services:
-
-  migrador:
-    profiles:
-      - migracao
-    build: ./dockerfiles/python
-    volumes:
-      - ./migrar_dados.py:/migrar_dados.py:ro
-      - ../app/recursos/json:/dados:ro
-    command: ["python3", "/migrar_dados.py"]
-    environment:
-      DB_HOST: banco
-      DB_PORT: "3306"
-      DB_NAME: scametal
-      DB_USER: scametal
-      DB_PASSWORD: scametal_dev
-    depends_on:
-      banco:
-        condition: service_healthy
-
   metais:
     build: ./dockerfiles/python
     container_name: metais
@@ -28,7 +9,7 @@ services:
     ports:
       - "5010:5000"
     environment:
-      DB_HOST: banco
+      DB_HOST: banco_scametal
       DB_PORT: "3306"
       DB_NAME: scametal
       DB_USER: scametal
@@ -40,12 +21,12 @@ services:
       retries: 5
       start_period: 10s
     depends_on:
-      banco:
+      banco_scametal:
         condition: service_healthy
 
-  comentarios:
+  comentarios_scametal:
     build: ./dockerfiles/python
-    container_name: comentarios
+    container_name: comentarios_scametal
     restart: always
     volumes:
       - ./comentarios:/servico
@@ -53,18 +34,18 @@ services:
     ports:
       - "5011:5000"
     environment:
-      DB_HOST: banco
+      DB_HOST: banco_scametal
       DB_PORT: "3306"
       DB_NAME: scametal
       DB_USER: scametal
       DB_PASSWORD: scametal_dev
     depends_on:
-      banco:
+      banco_scametal:
         condition: service_healthy
 
-  sugestoes:
+  sugestoes_scametal:
     build: ./dockerfiles/python
-    container_name: sugestoes
+    container_name: sugestoes_scametal
     restart: always
     volumes:
       - ./sugestoes:/servico
@@ -72,18 +53,18 @@ services:
     ports:
       - "5013:5000"
     environment:
-      DB_HOST: banco
+      DB_HOST: banco_scametal
       DB_PORT: "3306"
       DB_NAME: scametal
       DB_USER: scametal
       DB_PASSWORD: scametal_dev
     depends_on:
-      banco:
+      banco_scametal:
         condition: service_healthy
 
-  likes:
+  likes_scametal:
     build: ./dockerfiles/python
-    container_name: likes
+    container_name: likes_scametal
     restart: always
     volumes:
       - ./likes:/servico
@@ -91,20 +72,20 @@ services:
     ports:
       - "5012:5000"
     environment:
-      DB_HOST: banco
+      DB_HOST: banco_scametal
       DB_PORT: "3306"
       DB_NAME: scametal
       DB_USER: scametal
       DB_PASSWORD: scametal_dev
     depends_on:
-      banco:
+      banco_scametal:
         condition: service_healthy
       metais:
         condition: service_healthy
 
-  banco:
+  banco_scametal:
     image: mysql:8.4
-    container_name: banco
+    container_name: banco_scametal
     restart: always
     ports:
       - "3307:3306"
@@ -115,6 +96,7 @@ services:
       MYSQL_PASSWORD: scametal_dev
     volumes:
       - ./dados:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         [
@@ -125,9 +107,9 @@ services:
       timeout: 5s
       retries: 10
 
-  arquivos:
+  arquivos_scametal:
     build: ./dockerfiles/nginx
-    container_name: arquivos
+    container_name: arquivos_scametal
     restart: always
     volumes:
       - ./imagens:/usr/share/nginx/html

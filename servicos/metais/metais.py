@@ -85,6 +85,7 @@ def health():
     cursor = conexao.cursor()
     try:
         cursor.execute("SELECT 1")
+        cursor.fetchone()
         return jsonify(status="ok")
     finally:
         cursor.close()
