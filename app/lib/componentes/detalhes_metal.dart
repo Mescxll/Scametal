@@ -23,9 +23,16 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
   bool _carregandoComentarios = true;
   String? _erroComentarios;
 
+  final _servicoCurtidas = ServicoCurtidas();
+  late int _curtidas;
+  bool _curtido = false;
+  bool _carregandoCurtida = true;
+  bool _atualizandoCurtida = false;
+
   @override
   void initState() {
     super.initState();
+    _curtidas = widget.metal['curtidas'] as int;
     _carregarComentarios();
     _carregarUsuarioLogado();
   }
@@ -35,9 +42,72 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
 
     if (!mounted) return;
 
-    setState(() {
-      _usuarioLogado = usuario;
-    });
+    setState(() => _usuarioLogado = usuario);
+
+    if (usuario == null) {
+      setState(() => _carregandoCurtida = false);
+      return;
+    }
+
+    try {
+      final curtido = await _servicoCurtidas.curtiu(
+        usuario,
+        widget.metal['id'] as int,
+      );
+
+      if (!mounted) return;
+      setState(() => _curtido = curtido);
+    } catch (erro) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível consultar a curtida: $erro')),
+      );
+    } finally {
+      if (mounted) setState(() => _carregandoCurtida = false);
+    }
+  }
+
+  Future<void> _alternarCurtida() async {
+    final usuario = _usuarioLogado;
+
+    if (usuario == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Faça login para curtir.')),
+      );
+      return;
+    }
+
+    if (_atualizandoCurtida) return;
+
+    setState(() => _atualizandoCurtida = true);
+
+    try {
+      final resposta = _curtido
+          ? await _servicoCurtidas.descurtir(
+              usuario,
+              widget.metal['id'] as int,
+            )
+          : await _servicoCurtidas.curtir(
+              usuario,
+              widget.metal['id'] as int,
+            );
+
+      if (!mounted) return;
+
+      setState(() {
+        _curtido = resposta['curtiu'] as bool;
+        _curtidas = resposta['curtidas'] as int;
+      });
+    } catch (erro) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível atualizar a curtida: $erro')),
+      );
+    } finally {
+      if (mounted) setState(() => _atualizandoCurtida = false);
+    }
   }
 
   @override
@@ -168,14 +238,20 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.favorite_rounded,
-                    color: Colors.white,
-                    size: 28,
+                  IconButton(
+                    tooltip: _curtido ? 'Descurtir' : 'Curtir',
+                    onPressed: _carregandoCurtida || _atualizandoCurtida
+                        ? null
+                        : _alternarCurtida,
+                    icon: Icon(
+                      _curtido ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    widget.metal['curtidas'].toString(),
+                    _curtidas.toString(),
                     style: const TextStyle(
                       fontSize: 16,
                       color: Colors.white,
