@@ -26,8 +26,5 @@ flutter:
   uses-material-design: true
 
   assets:
-    - recursos/json/metais.json
-    - recursos/json/comentarios.json
-    - recursos/json/sugestoes.json
     - recursos/imagens/
 
