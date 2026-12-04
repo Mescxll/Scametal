@@ -97,43 +97,71 @@ def health():
 @app.get("/metais")
 def listar_metais():
     try:
-        pagina = int(request.args.get("page", "1"))
         limite = int(request.args.get("limite", "10"))
+        pagina = int(request.args.get("page", "1"))
+        ultimo_id_param = request.args.get("ultimo_id")
+        ultimo_id = int(ultimo_id_param) if ultimo_id_param is not None else None
     except ValueError:
-        return jsonify(erro="page e limite devem ser números inteiros"), 400
+        return jsonify(
+            erro="page, limite e ultimo_id devem ser números inteiros"
+        ), 400
 
     busca = request.args.get("busca", request.args.get("q", "")).strip()
 
-    if pagina < 1 or limite < 1 or limite > 100:
-        return jsonify(erro="page deve ser positivo e limite deve estar entre 1 e 100"), 400
+    if limite < 1 or limite > 100:
+        return jsonify(erro="limite deve estar entre 1 e 100"), 400
+    if pagina < 1:
+        return jsonify(erro="page deve ser positivo"), 400
+    if ultimo_id is not None and ultimo_id < 0:
+        return jsonify(erro="ultimo_id não pode ser negativo"), 400
 
-    condicao = "WHERE m.nome LIKE %s" if busca else ""
-    parametros = [f"%{busca}%"] if busca else []
+    condicoes = []
+    parametros = []
+
+    if busca:
+        condicoes.append("m.nome LIKE %s")
+        parametros.append(f"%{busca}%")
+
+    if ultimo_id is not None:
+        condicoes.append("m.id > %s")
+        parametros.append(ultimo_id)
+
+    condicao_sql = f"WHERE {' AND '.join(condicoes)}" if condicoes else ""
+    condicao_busca = "WHERE m.nome LIKE %s" if busca else ""
+    parametros_busca = [f"%{busca}%"] if busca else []
 
     conexao = conectar()
     cursor = conexao.cursor(dictionary=True)
+
     try:
         cursor.execute(
-            f"SELECT COUNT(*) AS total FROM metais AS m {condicao}",
-            parametros,
+            f"SELECT COUNT(*) AS total FROM metais AS m {condicao_busca}",
+            parametros_busca,
         )
         total = cursor.fetchone()["total"]
 
-        cursor.execute(
-            f"""
+        consulta = f"""
             SELECT
                 m.*,
                 m.curtidas_iniciais + COUNT(l.user_id) AS curtidas
             FROM metais AS m
             LEFT JOIN likes_usuario AS l ON l.metal_id = m.id
-            {condicao}
+            {condicao_sql}
             GROUP BY m.id
             ORDER BY m.id
-            LIMIT %s OFFSET %s
-            """,
-            parametros + [limite, (pagina - 1) * limite],
-        )
+            LIMIT %s
+        """
+        parametros_consulta = parametros + [limite]
+
+        if ultimo_id is None:
+            consulta = consulta.rstrip().removesuffix("LIMIT %s") + """
+                LIMIT %s OFFSET %s
+            """
+            parametros_consulta = parametros + [limite, (pagina - 1) * limite]
+
+        cursor.execute(consulta, parametros_consulta)
         metais = [formatar_metal(linha) for linha in cursor.fetchall()]
+
         return jsonify(
             metais=metais,
             pagina=pagina,

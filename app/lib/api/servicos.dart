@@ -35,23 +35,28 @@ class ServicoMetais {
     return jsonDecode(resposta.body);
   }
 
-  Future<Map<String, dynamic>> encontrarMetais(
-    String nome,
-    int pagina,
-    int tamanhoPagina,
-  ) async {
+  Future<Map<String, dynamic>> getMetaisApos(
+    int ultimoId,
+    int tamanhoPagina, {
+    String? busca,
+  }) async {
+    final parametros = <String, String>{
+      "ultimo_id": "$ultimoId",
+      "limite": "$tamanhoPagina",
+    };
+
+    if (busca != null && busca.trim().isNotEmpty) {
+      parametros["busca"] = busca.trim();
+    }
+
     final uri = Uri.parse("$URL_METAIS/metais").replace(
-      queryParameters: {
-        "busca": nome,
-        "page": "$pagina",
-        "limite": "$tamanhoPagina",
-      },
+      queryParameters: parametros,
     );
 
     final resposta = await http.get(uri);
 
     if (resposta.statusCode != 200) {
-      throw Exception("Erro ao filtrar metais: ${resposta.body}");
+      throw Exception("Erro ao buscar metais: ${resposta.body}");
     }
 
     return jsonDecode(resposta.body);

@@ -16,11 +16,31 @@ class TelaMetais extends StatefulWidget {
 }
 
 class _TelaMetaisState extends State<TelaMetais> {
+  final ScrollController _scrollController = ScrollController();
+
+  void _aoRolar() {
+    if (!_scrollController.hasClients) return;
+
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent) {
+      estadoApp.carregarMaisMetais();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_aoRolar)
+      ..dispose();
+    super.dispose();
+  }
+
   Usuario? _usuario;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_aoRolar);
     estadoApp.carregarMetais();
     _carregarUsuario();
   }
@@ -106,43 +126,64 @@ class _TelaMetaisState extends State<TelaMetais> {
                   : 4;
               final metais = estadoApp.metais;
               final quantidadeLinhas = (metais.length + colunas - 1) ~/ colunas;
+              final mostrarRodape = estadoApp.temMais ||
+    estadoApp.carregandoMais ||
+    estadoApp.erroMais != null;
 
-              return ListView.builder(
-                padding: const EdgeInsets.all(espacamento),
-                itemCount: quantidadeLinhas,
-                itemBuilder: (context, indiceLinha) {
-                  final primeiroIndice = indiceLinha * colunas;
-                  final restantes = metais.length - primeiroIndice;
-                  final quantidadeNaLinha = restantes < colunas
-                      ? restantes
-                      : colunas;
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.all(espacamento),
+      itemCount: quantidadeLinhas + (mostrarRodape ? 1 : 0),
+      itemBuilder: (context, indiceLinha) {
+        if (indiceLinha >= quantidadeLinhas) {
+          if (estadoApp.carregandoMais) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: espacamento),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: List.generate(quantidadeNaLinha, (
-                          indiceColuna,
-                        ) {
-                          final indiceMetal = primeiroIndice + indiceColuna;
+          if (estadoApp.erroMais != null) {
+            return Center(
+              child: TextButton(
+                onPressed: () => estadoApp.carregarMaisMetais(),
+                child: Text('${estadoApp.erroMais} — Tentar novamente'),
+              ),
+            );
+          }
 
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: indiceColuna == quantidadeNaLinha - 1
-                                    ? 0
-                                    : espacamento,
-                              ),
-                              child: CartaoProduto(metal: metais[indiceMetal]),
-                            ),
-                          );
-                        }),
-                      ),
+          return const SizedBox(height: 32);
+        }
+
+        final primeiroIndice = indiceLinha * colunas;
+        final restantes = metais.length - primeiroIndice;
+        final quantidadeNaLinha =
+            restantes < colunas ? restantes : colunas;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: espacamento),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: List.generate(quantidadeNaLinha, (indiceColuna) {
+                final indiceMetal = primeiroIndice + indiceColuna;
+
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: indiceColuna == quantidadeNaLinha - 1
+                          ? 0
+                          : espacamento,
                     ),
-                  );
-                },
-              );
+                    child: CartaoProduto(metal: metais[indiceMetal]),
+                  ),
+                );
+              }),
+            ),
+          ),
+        );
+      },
+    );
             },
           );
         },
