@@ -7,6 +7,7 @@ import 'package:scametal/componentes/area_sugestoes.dart';
 import 'package:scametal/componentes/detalhes_metal.dart';
 import 'package:scametal/gerenciador_estado.dart';
 import 'package:scametal/usuario.dart';
+import 'package:scametal/api/servicos.dart';
 
 class TelaMetais extends StatefulWidget {
   const TelaMetais({super.key});
@@ -81,8 +82,12 @@ class _TelaMetaisState extends State<TelaMetais> {
         titleTextStyle: GoogleFonts.poppins(fontSize: 28, color: Colors.white),
         centerTitle: true,
         leading: IconButton(
-          icon: Image.asset('recursos/imagens/area_ligas_icon.png'),
-          onPressed: () {
+          icon: Image.network(
+            formatarURLArquivo('area_ligas_icon.png'),
+            errorBuilder: (context, erro, stackTrace) =>
+                const Icon(Icons.auto_awesome),
+          ),
+                    onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (context) => const TelaSugestoes(title: 'Sugestões'),
@@ -222,9 +227,11 @@ class CartaoProduto extends StatelessWidget {
                 width: double.infinity,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'recursos/imagens/${metal["metal"]["imagem"]["arquivo"]}',
+                  child: Image.network(
+                    formatarURLArquivo(arquivoImagem),
                     fit: BoxFit.contain,
+                    errorBuilder: (context, erro, stackTrace) =>
+                        const Icon(Icons.broken_image, color: Colors.white),
                   ),
                 ),
               ),
@@ -238,12 +245,12 @@ class CartaoProduto extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  SvgPicture.asset(
-                    'recursos/imagens/$arquivoIcon',
-                    width: 32,
-                    height: 32,
-                    color: Colors.white,
-                  ),
+                  SvgPicture.network(
+                  formatarURLArquivo(arquivoIcon),
+                  width: 32,
+                  height: 32,
+                  color: Colors.white,
+                ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

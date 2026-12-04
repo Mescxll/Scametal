@@ -209,18 +209,20 @@ class _TelaDetalhesMetalState extends State<TelaDetalhesMetal> {
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.asset(
-                'recursos/imagens/${widget.metal['metal']['imagem']['arquivo']}',
+              child: Image.network(
+                formatarURLArquivo(arquivoImagem),
                 height: 250,
                 fit: BoxFit.cover,
+                errorBuilder: (context, erro, stackTrace) =>
+                    const Icon(Icons.broken_image, color: Colors.white, size: 48),
               ),
             ),
           ),
           const SizedBox(height: 30),
           Row(
             children: [
-              SvgPicture.asset(
-                'recursos/imagens/$arquivoIcon',
+              SvgPicture.network(
+                formatarURLArquivo(arquivoIcon),
                 width: 45,
                 color: Colors.white,
               ),
